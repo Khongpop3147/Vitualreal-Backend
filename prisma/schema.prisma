@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  wallets      Wallet[]
+  orders       Order[]
+  buyerTrades  Trade[]  @relation("BuyerTrades")
+  sellerTrades Trade[]  @relation("SellerTrades")
+}
+
+model Wallet {
+  id        String   @id @default(uuid())
+  userId    String
+  currency  Currency
+  balance   Decimal  @default(0.0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id])
+  transactions Transaction[]
+  
+  @@unique([userId, currency])
+}
+
+model Order {
+  id              String         @id @default(uuid())
+  userId          String
+  type            OrderType
+  cryptoCurrency  Currency
+  fiatCurrency    Currency
+  price           Decimal
+  totalAmount     Decimal
+  remainingAmount Decimal
+  status          OrderStatus    @default(OPEN)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id])
+  trades Trade[]
+}
+
+model Trade {
+  id           String      @id @default(uuid())
+  orderId      String
+  buyerId      String
+  sellerId     String
+  cryptoAmount Decimal
+  fiatAmount   Decimal
+  price        Decimal
+  status       TradeStatus @default(PENDING)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  order  Order @relation(fields: [orderId], references: [id])
+  buyer  User  @relation("BuyerTrades", fields: [buyerId], references: [id])
+  seller User  @relation("SellerTrades", fields: [sellerId], references: [id])
+}
+
+model Transaction {
+  id          String          @id @default(uuid())
+  walletId    String
+  type        TransactionType
+  amount      Decimal
+  toAddress   String?
+  txHash      String?
+  referenceId String?
+  createdAt   DateTime        @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+}
+
+enum Currency {
+  THB
+  USD
+  BTC
+  ETH
+  XRP
+  DOGE
+}
+
+enum OrderType {
+  BUY
+  SELL
+}
+
+enum OrderStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+enum TradeStatus {
+  PENDING
+  PAID
+  RELEASED
+  CANCELLED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAW
+  TRANSFER
+  TRADE
+}
